@@ -1,0 +1,5 @@
+# paper-tutor-report core dependencies
+# Install with: pip install -r requirements.txt
+
+# PDF text extraction
+PyMuPDF>=1.23.0
