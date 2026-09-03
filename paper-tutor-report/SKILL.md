@@ -182,6 +182,8 @@ python3 <skill-dir>/scripts/validate_paper_report.py \
 
 校验不通过就按 issue 修，改完重跑，直到通过。
 
+校验器除了查结构和会话痕迹泄漏，还会**逐节查篇幅预算**。命令行输出的 `section budget:` 会把每节标成 `ok` 或 `OVER`，直接告诉你该压哪一节。砍的优先序见 `references/report-contract.md` 的「超预算时砍什么」。
+
 如果用户要发到语雀 / Notion / Obsidian，再生成一份增强版：
 
 ```bash
@@ -241,6 +243,8 @@ python3 <skill-dir>/scripts/enhance_report_format.py \
 ## 成稿规则
 
 - 报告必须是 standalone 文档，读者没参与过共读也能读懂
+- **这是讲解文档，不是审稿意见**。全文预算 19000 字符，按节上限见 `references/report-contract.md`；共读里做的噪声重估、逐表精算、措辞矛盾比对，写进报告时只留结论句
+- 不得自创契约外的顶级节；子节数量有上限，不要用“多开短子节”绕过预算
 - 中文为主，英文术语、方法名、模块名、变量名保留
 - `session-notes.md` 是解释材料来源，`paper.txt` 是事实纠偏来源；冲突时以 `paper.txt` 为准
 - 把共读中用户追问带出的洞见吸收进正文，但要重写成书面表述
@@ -248,6 +252,7 @@ python3 <skill-dir>/scripts/enhance_report_format.py \
 - 公式嵌进方法小节，不单独设公式速查章节
 - 图表用 `[[FIG:n|描述]]` 标记在正文合适位置，不在文末堆"建议插图"
 - 共读中没覆盖、原文也没讲清的部分，明确标注信息不足，不要用套话填充
+- 超预算时宁可砍分析，不砍机制：关键公式拆解、主结果表、图表标记都不能当减肥对象
 
 完整结构定义和硬约束见 `references/report-contract.md`。
 
@@ -258,4 +263,5 @@ python3 <skill-dir>/scripts/enhance_report_format.py \
 - 不要在门禁有未处理项时直接成稿
 - 不要把 stage 笔记原样拼成报告，报告要重新组织为"主线 + 机制 + 证据"
 - 不要在 `paper.txt` 抽取失败时假装核对过原文
+- 不要把报告写成审稿意见：共读时可以深入追究证据强弱，但报告里这部分只占 8. 局限与边界 的 2000 字符
 - 不要一个回合塞进多个 stage，那样用户没有提问的机会

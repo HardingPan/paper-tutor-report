@@ -57,6 +57,23 @@ SECTION_SUBHEADING_PREFIX = {
     "## 7. 图表与实验解读": "7.",
     "## 8. 局限与边界": "8.",
 }
+# Per-section (content char budget, max ### subsections). Keeps the report a teaching
+# document instead of drifting into an unbounded peer review.
+# Budgets are real character counts (len), not utf-8 bytes.
+SECTION_BUDGETS = {
+    "## 0. 阅读入口": (600, 0),
+    "## 1. 基本信息": (1500, 1),
+    "## 2. 研究问题与核心困难": (2200, 3),
+    "## 3. 核心贡献": (1100, 0),
+    "## 4. 整体主线": (800, 0),
+    "## 5. 方法总览与系统分解": (1100, 2),
+    "## 6. 方法详解": (5500, 4),
+    "## 7. 图表与实验解读": (4000, 3),
+    "## 8. 局限与边界": (2000, 3),
+    "## 9. 结论": (1400, 0),
+    "## 10. 参考链接": (1000, 0),
+}
+TOTAL_BUDGET = 19000
 
 
 def count_cjk(text: str) -> int:
@@ -92,6 +109,63 @@ def extract_section_block(text: str, heading: str) -> list[str]:
         if capture:
             bucket.append(line)
     return bucket
+
+
+def split_top_sections(text: str) -> list[tuple[str, list[str]]]:
+    """Split the report into (top-level heading, body lines) pairs."""
+    sections: list[tuple[str, list[str]]] = []
+    current: str | None = None
+    bucket: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("## "):
+            if current is not None:
+                sections.append((current, bucket))
+            current = line.strip()
+            bucket = []
+            continue
+        if current is not None:
+            bucket.append(line)
+    if current is not None:
+        sections.append((current, bucket))
+    return sections
+
+
+def section_content_chars(body: list[str]) -> int:
+    """Count real prose/table characters, ignoring subheadings and blank lines."""
+    return sum(
+        len(line.strip())
+        for line in body
+        if line.strip() and not line.lstrip().startswith("#")
+    )
+
+
+def check_budgets(text: str) -> tuple[list[str], dict[str, int], int]:
+    """Flag sections that outgrew their budget, which is how a report turns into a review."""
+    problems: list[str] = []
+    per_section: dict[str, int] = {}
+    total = 0
+    for heading, body in split_top_sections(text):
+        if heading not in SECTION_BUDGETS:
+            continue
+        limit, max_subs = SECTION_BUDGETS[heading]
+        size = section_content_chars(body)
+        per_section[heading] = size
+        total += size
+        if size > limit:
+            problems.append(
+                f"section over budget: {heading} has {size} content chars, limit {limit} "
+                f"({size - limit} over) - keep the load-bearing claims, drop the walkthrough"
+            )
+        subsections = sum(1 for line in body if line.lstrip().startswith("### "))
+        if subsections > max_subs:
+            problems.append(
+                f"too many subsections under {heading}: {subsections} found, max {max_subs}"
+            )
+    if total > TOTAL_BUDGET:
+        problems.append(
+            f"report over total budget: {total} content chars, limit {TOTAL_BUDGET} ({total - TOTAL_BUDGET} over)"
+        )
+    return problems, per_section, total
 
 
 def validate_report(report_path: Path) -> dict[str, object]:
@@ -135,6 +209,8 @@ def validate_report(report_path: Path) -> dict[str, object]:
 
     char_count = len(text)
     cjk_count = count_cjk(text)
+    budget_problems, per_section, content_chars = check_budgets(text)
+    issues.extend(budget_problems)
     if char_count < 3200:
         warnings.append("report is short; likely not detailed enough for a teaching-style paper report")
     if cjk_count < 300:
@@ -156,6 +232,9 @@ def validate_report(report_path: Path) -> dict[str, object]:
             "char_count": char_count,
             "cjk_count": cjk_count,
             "line_count": len(text.splitlines()),
+            "content_chars": content_chars,
+            "total_budget": TOTAL_BUDGET,
+            "section_chars": per_section,
         },
     }
 
@@ -179,7 +258,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"warnings: {len(payload['warnings'])}")
             for warning in payload["warnings"]:
                 print(f"- {warning}")
-        print(f"stats: {payload['stats']}")
+        stats = payload["stats"]
+        section_chars = stats.pop("section_chars", {}) if isinstance(stats, dict) else {}
+        print(f"stats: {stats}")
+        if section_chars:
+            print("section budget:")
+            for heading, size in section_chars.items():
+                limit = SECTION_BUDGETS[heading][0]
+                flag = "OVER" if size > limit else "ok"
+                print(f"- {heading}: {size}/{limit} {flag}")
 
     if args.require_pass and not payload["passed"]:
         return 2
