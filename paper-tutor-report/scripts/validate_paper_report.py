@@ -60,6 +60,13 @@ SECTION_SUBHEADING_PREFIX = {
 # A teaching report usually lands well under this. Past it, the analysis has often grown
 # into a peer review - worth mentioning, not worth blocking on.
 LENGTH_HINT = 20000
+# Delimiters that look like math to the writer but not to the renderer. Yuque, GitHub and
+# most markdown viewers print \[ \] and \( \) literally, and render fenced latex as code.
+NON_RENDERING_MATH = [
+    (re.compile(r"(?m)^\s*\\\[\s*$"), r"\[ ... \]", "$$ ... $$"),
+    (re.compile(r"\\\([^\n]*?\\\)"), r"\( ... \)", "$ ... $"),
+    (re.compile(r"(?m)^\s*```(?:latex|tex)\s*$"), "fenced latex block", "$$ ... $$"),
+]
 
 
 def count_cjk(text: str) -> int:
@@ -77,7 +84,7 @@ def has_markdown_table(text: str) -> bool:
 
 
 def has_math(text: str) -> bool:
-    if "```latex" in text or "```tex" in text or "$$" in text:
+    if "$$" in text:
         return True
     return bool(re.search(r"\$[^$\n]{3,}\$", text))
 
@@ -161,6 +168,12 @@ def validate_report(report_path: Path) -> dict[str, object]:
         issues.append("report is missing a markdown table")
     if not has_math(text):
         issues.append("report is missing markdown math or a latex block")
+    for pattern, found, replacement in NON_RENDERING_MATH:
+        hits = len(pattern.findall(text))
+        if hits:
+            issues.append(
+                f"math delimiter will not render: {hits}x {found} - use {replacement} instead"
+            )
     if "http://" not in text and "https://" not in text:
         issues.append("report is missing reference links")
     if "[[FIG:" not in text and "[[TAB:" not in text:
