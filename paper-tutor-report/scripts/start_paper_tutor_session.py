@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start a paper-tutor-report walkthrough session: resolve the paper, extract text, scaffold notes."""
+"""Start a paper-tutor-report walkthrough session: resolve the paper, extract text, scaffold the paper card."""
 from __future__ import annotations
 
 import argparse
@@ -28,65 +28,65 @@ from paper_tutor_common import (  # noqa: E402
 
 MIN_USEFUL_CHARS = 4000
 TITLE_MATCH_MIN = 0.6
-COVERAGE_ITEMS = [
-    "2.1 问题背景",
-    "2.2 研究现状与局限",
-    "2.3 核心研究问题",
-    "3. 核心贡献",
-    "4. 整体主线",
-    "5. 方法总览与系统分解",
-    "6. 方法详解",
-    "7. 图表与实验解读",
-    "8. 局限与边界",
-]
+CARD_NAME = "paper-card.md"
 
-NOTES_TEMPLATE = """# Session Notes: {title}
+CARD_TEMPLATE = """# Paper Card: {title}
 
 - slug: `{slug}`
 - source: `{source}`
 - paper text: `paper.txt`（{char_count} chars / {page_count} pages）
 - started: {started}
 
-## Reading Plan
+<!-- 这张卡是论文的"判断"，不是讲稿。每讲完一个 stage 合并重写，不要追加流水账。 -->
+<!-- 槽位有上限：满了就淘汰最次要的一条，而不是继续加。细节留在 paper.txt。 -->
 
-<!-- 阶段 1 写入：4-7 个 stage，讲完一个勾一个 -->
+## 进度
 
 - [ ] S1 待填写
 
-## Contract Coverage
+## 一句话
 
-<!-- 每讲完一个 stage，勾选本轮已经攒够材料的契约小节 -->
-<!-- 用户主动不看的小节，勾上并在行尾标注 (用户主动跳过) -->
+<!-- ≤80 字：做了什么 + 凭什么成立 -->
 
-{coverage}
+## 主线
 
-## Stage Notes
+- 问题：
+- 难点：
+- 洞察：
+- 做法：
+- 证据：
 
-<!-- 每讲完一个 stage 追加一节，格式见下面示例，讲完就删掉示例 -->
+## 机制
 
-### S0 示例（讲完第一个 stage 后删除本节）
+<!-- 1-6 张，按重要性排序。每张三行必填，公式可选（只放最关键的一条） -->
 
-#### 讲解要点
-- 用陈述句记结论，不要记"讲了什么"
+### M1 待填写
+- 解决：
+- 做法：
+- 去掉会怎样：
 
-#### 用户提问与澄清
-- Q: 用户原话问题
-  A: 澄清结论，注明依据（论文第几节 / paper.txt 哪段）
+## 证据
 
-#### 公式卡片
-- $z_t = E_\\theta(o_t)$：编码器把观测压成潜状态，适配阶段冻结 $\\theta$
+<!-- 1-5 条：结论 ← 实验 ← 关键数字，附图表标记 [[FIG:n|...]] / [[TAB:n|...]] -->
 
-#### 图表线索
-- [[FIG:1|系统总览：三阶段数据流]]
+## 局限
 
-#### 待核对
-- [ ] 需要回原文确认的点
+<!-- ≤4 条，含论文自认的和共读中发现的 -->
+
+## 理解卡点
+
+<!-- 用户卡住的地方 + 最终讲通的说法：- 卡点：... → 讲通：... -->
+<!-- 成稿时写成"容易误解的点"，这是共读独有的价值 -->
+
+## 待核对
+
+<!-- - [ ] 需要回原文确认的点；核对完勾掉，原文没写的标"原文未说明"再勾 -->
 """
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Start a paper-tutor-report session (resolve source, extract text, scaffold session notes)."
+        description="Start a paper-tutor-report session (resolve source, extract text, scaffold the paper card)."
     )
     parser.add_argument("--root", default=".", help="Repository root where docs/papers and .tmp live")
     parser.add_argument(
@@ -102,7 +102,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Title the agent expects; warns when the extracted paper does not match it",
     )
     parser.add_argument("--slug", help="Override the derived slug")
-    parser.add_argument("--force", action="store_true", help="Overwrite existing session notes")
+    parser.add_argument("--force", action="store_true", help="Overwrite an existing paper card")
     parser.add_argument("--json", action="store_true", help="Print JSON payload")
     args = parser.parse_args(argv)
     if not args.source and not args.text_file:
@@ -136,16 +136,14 @@ def title_overlap(expected: str, actual: str) -> float:
     return len(want & got) / len(want)
 
 
-def build_notes(title: str, slug: str, source: str, char_count: int, page_count: int) -> str:
-    coverage = "\n".join(f"- [ ] {item}" for item in COVERAGE_ITEMS)
-    return NOTES_TEMPLATE.format(
+def build_card(title: str, slug: str, source: str, char_count: int, page_count: int) -> str:
+    return CARD_TEMPLATE.format(
         title=title or slug,
         slug=slug,
         source=source,
         char_count=char_count,
         page_count=page_count,
         started=dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
-        coverage=coverage,
     )
 
 
@@ -159,7 +157,7 @@ def start_session(args: argparse.Namespace) -> dict[str, Any]:
         "source": source_label,
         "source_kind": "",
         "session_dir": "",
-        "notes_path": "",
+        "card_path": "",
         "paper_txt": "",
         "report_path": "",
         "char_count": 0,
@@ -262,13 +260,13 @@ def start_session(args: argparse.Namespace) -> dict[str, Any]:
         },
     )
 
-    notes_path = session_dir / "session-notes.md"
-    payload["notes_path"] = str(notes_path)
-    if notes_path.exists() and not args.force:
-        payload["warnings"].append("session notes already exist; kept as-is (use --force to reset)")
+    card_path = session_dir / CARD_NAME
+    payload["card_path"] = str(card_path)
+    if card_path.exists() and not args.force:
+        payload["warnings"].append("paper card already exists; kept as-is (use --force to reset)")
     else:
-        notes_path.write_text(
-            build_notes(title, slug, source_label, char_count, extraction["page_count"]),
+        card_path.write_text(
+            build_card(title, slug, source_label, char_count, extraction["page_count"]),
             encoding="utf-8",
         )
 
@@ -311,7 +309,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"title: {payload['title']}")
             print(f"source kind: {payload['source_kind']}")
             print(f"session dir: {payload['session_dir']}")
-            print(f"notes: {payload['notes_path']}")
+            print(f"card: {payload['card_path']}")
             print(f"paper text: {payload['paper_txt']} ({payload['char_count']} chars)")
             print(f"report target: {payload['report_path']}")
         for warning in payload["warnings"]:

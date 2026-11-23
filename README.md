@@ -2,7 +2,7 @@
 
 一个交互式论文共读 skill：把论文交给 agent，agent 分阶段讲解，你随时打断提问，讲完自动产出一份可归档的中文论文报告。
 
-它是 [`paper-chat-report`](https://github.com/HardingPan/paper-chat-report) 的姊妹 skill，两者共用同一份成稿契约：
+它是 [`paper-chat-report`](https://github.com/HardingPan/paper-chat-report) 的姊妹 skill，但采用独立的论文卡片与成稿契约：
 
 | | 输入材料 | 讲解发生在 |
 |---|---|---|
@@ -56,9 +56,9 @@ python3 install.py --target qoder --skip-pip --upgrade  # 不装 pip 依赖
 
 1. agent 抽取论文正文，建立会话工作目录
 2. agent 给出分阶段阅读计划，等你确认或调整
-3. agent 逐阶段讲解，每段留提问位；你的追问和澄清结论会被记进 `session-notes.md`
-4. 讲完跑覆盖度门禁，缺口补齐
-5. 输出报告到 `docs/papers/<slug>.md` 并校验结构
+3. agent 逐阶段讲解，每段留提问位；每轮合并重写 `paper-card.md`，只留主线、机制、证据和理解卡点
+4. 讲完跑卡片门禁，核对缺口、槽位与密度
+5. 从卡片展开报告，回原文补事实，输出到 `docs/papers/<slug>.md` 并校验
 
 想直接发到语雀 / Notion / Obsidian，跟一句「顺手出个语雀版」即可。
 
@@ -66,16 +66,18 @@ python3 install.py --target qoder --skip-pip --upgrade  # 不装 pip 依赖
 
 - 最终报告：`docs/papers/<slug>.md`
 - 会话目录：`.tmp/analysis/paper-tutor-report/<slug>/`
-  - `session-notes.md`：共读落盘笔记，成稿第一来源
-  - `paper.txt`：论文正文抽取结果，事实纠偏来源
+  - `paper-card.md`：只记判断的论文卡，决定报告骨架与重点
+  - `paper.txt`：论文正文抽取结果，提供事实与细节
   - `paper.meta.json` / `manifest.json`：元信息
   - `paper.pdf`：仅当从远程下载时生成
 
-## 为什么要落盘笔记
+## 三件产物，三种密度
 
-长会话的上下文会被压缩，早期讲过的细节（公式每一项的含义、你在第 3 阶段的追问）到成稿时可能已经不在上下文里。
+对话讲解要深、展开，用户卡住时可以换讲法；论文卡要极简，只保留重要判断；最终报告要重点突出，没参与共读的人也能读懂。
 
-所以这个 skill 把「每讲完一个 stage 立刻追加笔记」做成硬流程，成稿时以磁盘上的 `session-notes.md` + `paper.txt` 为准，而不是靠 agent「还记得多少」。
+每讲完一个 stage，agent 合并重写整张卡，而不是追加讲解流水账。机制最多六张，证据最多五条，局限最多四条；槽位满了就合并或淘汰次要内容。这样既能在上下文压缩后保存主线，也不会把长讲稿一路复制进报告。
+
+成稿时卡片决定重点，`paper.txt` 补事实。报告每节先给结论，机制用短段落讲因果，真正并列的信息才用表格；校验器约束结构、段落长度、篇幅和公式预算。
 
 ## 手动运行脚本
 
@@ -83,7 +85,7 @@ python3 install.py --target qoder --skip-pip --upgrade  # 不装 pip 依赖
 SKILL_DIR=~/.qoder/skills/paper-tutor-report
 ```
 
-起会话（解析来源 + 抽正文 + 建笔记骨架）。日常用法是把 PDF 拖进对话，再把附件的本地路径传进来；`--expect-title` 用来校验脚本抽到的是不是同一篇：
+起会话（解析来源 + 抽正文 + 建卡片骨架）。日常用法是把 PDF 拖进对话，再把附件的本地路径传进来；`--expect-title` 用来校验脚本抽到的是不是同一篇：
 
 ```bash
 python3 "$SKILL_DIR/scripts/start_paper_tutor_session.py" \
@@ -107,8 +109,8 @@ python3 "$SKILL_DIR/scripts/start_paper_tutor_session.py" \
 成稿前门禁：
 
 ```bash
-python3 "$SKILL_DIR/scripts/check_session_coverage.py" \
-  --notes ".tmp/analysis/paper-tutor-report/<slug>/session-notes.md" \
+python3 "$SKILL_DIR/scripts/check_paper_card.py" \
+  --card ".tmp/analysis/paper-tutor-report/<slug>/paper-card.md" \
   --require-pass
 ```
 
@@ -141,12 +143,12 @@ python3 "$SKILL_DIR/scripts/enhance_report_format.py" \
 paper-tutor-report/
 ├── SKILL.md
 ├── references/
-│   ├── report-contract.md      # 成稿结构与硬约束（与 paper-chat-report 共用）
+│   ├── report-contract.md      # 卡片到报告的映射、成稿结构与硬约束
 │   ├── teaching-playbook.md    # 讲解节奏与深度控制
 │   └── platform-formats.md     # 平台增强格式说明
 ├── scripts/
 │   ├── start_paper_tutor_session.py
-│   ├── check_session_coverage.py
+│   ├── check_paper_card.py
 │   ├── validate_paper_report.py
 │   ├── enhance_report_format.py
 │   └── paper_tutor_common.py

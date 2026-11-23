@@ -21,7 +21,7 @@ except Exception as exc:  # pragma: no cover
 
 SESSION_ROOT = ".tmp/analysis/paper-tutor-report"
 REPORT_ROOT = "docs/papers"
-USER_AGENT = "paper-tutor-report/0.1 (+https://github.com/HardingPan)"
+USER_AGENT = "paper-tutor-report/0.2 (+https://github.com/HardingPan)"
 DOWNLOAD_TIMEOUT = 60
 
 ARXIV_ABS_RE = re.compile(r"arxiv\.org/abs/(?P<id>[\w.\-/]+)", re.IGNORECASE)

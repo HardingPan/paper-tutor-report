@@ -17,7 +17,7 @@ HOST_SKILL_DIRS = {
 }
 SMOKE_TEST_SCRIPTS = (
     "start_paper_tutor_session.py",
-    "check_session_coverage.py",
+    "check_paper_card.py",
     "validate_paper_report.py",
     "enhance_report_format.py",
 )

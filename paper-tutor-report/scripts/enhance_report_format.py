@@ -470,7 +470,7 @@ def post_process_tables(text: str, platform: PlatformType) -> str:
 
 # Semantic image marker pattern: [[FIG:n|description]] or [[TAB:n|description]]
 SEMANTIC_MARKER_RE = re.compile(
-    r"\[\[(FIG|TAB):(\d+)\|([^\]]+)\]\]",
+    r"\[\[(FIG|TAB):([A-Za-z0-9.]+)\|([^\]]+)\]\]",
     re.IGNORECASE
 )
 
